@@ -1,0 +1,40 @@
+name: Publish seed map
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get Godot 4.3
+        run: |
+          base=https://github.com/godotengine/godot/releases/download/4.3-stable
+          curl -fsSLO $base/Godot_v4.3-stable_linux.x86_64.zip
+          curl -fsSLO $base/Godot_v4.3-stable_export_templates.tpz
+          unzip -q Godot_v4.3-stable_linux.x86_64.zip -d "$RUNNER_TEMP/godot"
+          mkdir -p ~/.local/share/godot/export_templates
+          unzip -q Godot_v4.3-stable_export_templates.tpz -d "$RUNNER_TEMP/tpl"
+          mv "$RUNNER_TEMP/tpl/templates" ~/.local/share/godot/export_templates/4.3.stable
+          rm Godot_v4.3-stable_*
+      - name: Build web page
+        run: |
+          godot="$RUNNER_TEMP/godot/Godot_v4.3-stable_linux.x86_64"
+          mkdir -p build
+          $godot --headless --import
+          $godot --headless --export-release Web build/index.html
+          test -f build/index.wasm
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build
+      - id: deploy
+        uses: actions/deploy-pages@v4
+        
