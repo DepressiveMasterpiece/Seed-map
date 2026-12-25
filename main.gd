@@ -3,17 +3,18 @@ extends Control
 
 const PIXEL := 2                 # screen units per map pixel
 const PASSES := [8, 3, 1]        # coarse first, then sharper
-const FRAME_MS := 14             # drawing time allowed per frame
+const FRAME_MS := 30             # drawing time allowed per frame
 const COLORS := [Color("6fbf4a"), Color("2f8f3a"), Color("55505a"), Color("9fb8c4"), Color("b5543a"), Color("86c46a")]
 
 var gen := WorldGen.new()
 var center := Vector2.ZERO       # world x, z in the middle of the screen
-var bpp := 2.0                   # blocks per screen unit (bigger = zoomed out)
+var bpp := 1.0                   # blocks per screen unit (bigger = zoomed out)
 
 var map_view: Control
 var seed_edit: LineEdit
 var type_box: OptionButton
 var info: Label
+var status: Label
 
 var tex: ImageTexture            # the finished picture and the view it was drawn for
 var tex_origin := Vector2.ZERO    # world position of its top left corner
@@ -38,6 +39,7 @@ func _ready() -> void:
 	map_view.gui_input.connect(_on_map_input)
 	map_view.draw.connect(_on_map_draw)
 	map_view.resized.connect(redraw_map)
+	map_view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST   # sharp pixels, no smearing
 	add_child(map_view)
 
 	var top := VBoxContainer.new()
@@ -74,6 +76,11 @@ func _ready() -> void:
 		center = Vector2.ZERO
 		redraw_map())
 	row2.add_child(home)
+
+	status = Label.new()
+	status.add_theme_color_override("font_outline_color", Color.BLACK)
+	status.add_theme_constant_override("outline_size", 6)
+	top.add_child(status)
 
 	info = Label.new()
 	info.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE, Control.PRESET_MODE_MINSIZE, 10)
@@ -152,6 +159,7 @@ func _process(delta: float) -> void:
 	var step: float = PIXEL * PASSES[job_pass] * job_bpp
 	var origin := job_center - map_view.size / 2.0 * job_bpp
 	var began := Time.get_ticks_msec()
+	status.text = "Sharpening %d/%d: %d%%" % [job_pass + 1, PASSES.size(), 100 * job_row / job.get_height()]
 	while job_row < job.get_height() and Time.get_ticks_msec() - began < FRAME_MS:
 		var z := floori(origin.y + (job_row + 0.5) * step)
 		var last_h := -1
@@ -171,6 +179,7 @@ func _process(delta: float) -> void:
 			start_pass()
 		else:
 			rendering = false
+			status.text = ""
 
 
 func in_ravine(x: int, z: int, h: int) -> bool:
